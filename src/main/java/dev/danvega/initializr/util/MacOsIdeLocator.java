@@ -32,12 +32,17 @@ public final class MacOsIdeLocator implements OsIdeLocator {
         checkMacApp("/Applications/Apache NetBeans.app", "Apache NetBeans", ides);
         checkPathCommand("netbeans", "Apache NetBeans", ides);
 
+        checkPathCommand("nvim", "Neovim", ides);
+
         return ides;
     }
 
     @Override
     public void launch(DetectedIde ide, Path projectDir) throws IOException {
         ProcessBuilder pb;
+        if ("nvim".equals(ide.command())) {
+            pb = new ProcessBuilder("open", "-a", "Terminal", "nvim", projectDir.toString());
+        }
         if (ide.path() != null && ide.path().toString().endsWith(".app")) {
             pb = new ProcessBuilder("open", "-a", ide.path().toString(), projectDir.toString());
         } else {
