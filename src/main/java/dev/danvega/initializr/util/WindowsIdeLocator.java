@@ -39,18 +39,58 @@ public final class WindowsIdeLocator implements OsIdeLocator {
 
         checkPathCommand("netbeans", "Apache NetBeans", ides);
 
+        checkPathCommand("nvim", "Neovim", ides);
+
         return ides;
     }
 
     @Override
     public void launch(DetectedIde ide, Path projectDir) throws IOException {
-        ProcessBuilder pb = new ProcessBuilder(
-                "cmd", "/c", "start", "\"\"",
-                ide.path().toString(),
-                projectDir.toString()
-        );
+        ProcessBuilder pb;
+        if ("nvim".equals(ide.command())) {
+            pb = buildNvimCommand(ide, projectDir);
+        } else {
+            pb = new ProcessBuilder(
+                    "cmd", "/c", "start", "\"\"",
+                    ide.path().toString(),
+                    projectDir.toString());
+        }
         pb.inheritIO();
         pb.start();
+    }
+
+    private ProcessBuilder buildNvimCommand(DetectedIde ide, Path projectDir) {
+        // 1. Windows Terminal (modern, preferred)
+        if (commandExists("wt")) {
+            return new ProcessBuilder(
+                    "wt", "new-tab",
+                    "--title", "Neovim",
+                    ide.path().toString(), projectDir.toString());
+        }
+
+        // 2. PowerShell (available on all modern Windows)
+        if (commandExists("pwsh")) {
+            return new ProcessBuilder(
+                    "pwsh", "-Command",
+                    "Start-Process pwsh -ArgumentList '-NoExit', '-Command', '" +
+                            ide.path().toString() + " \"" + projectDir.toString() + "\"'");
+        }
+
+        // 3. Fallback: plain cmd in a new window
+        return new ProcessBuilder(
+                "cmd", "/c", "start", "\"Neovim\"", "cmd", "/k",
+                ide.path().toString(), projectDir.toString());
+    }
+
+    private boolean commandExists(String command) {
+        try {
+            return new ProcessBuilder("where", command)
+                    .redirectErrorStream(true)
+                    .start()
+                    .waitFor() == 0;
+        } catch (IOException | InterruptedException e) {
+            return false;
+        }
     }
 
     private void detectIntelliJ(List<DetectedIde> ides) {
